@@ -1,0 +1,154 @@
+{
+ "model": "ollama/qwen3.5:4b",
+ "fields right": "303 of 308",
+ "accepted": 9,
+ "accepted with a mistake": 1,
+ "sent to a person": 5,
+ "rows": [
+  {
+   "case": "01 german clean",
+   "accepted": false,
+   "should_be_accepted": true,
+   "fields": 22,
+   "wrong": {},
+   "problems": [
+    "date: '2027-12-15' is not in the document",
+    "due_date: '2028-01-14' is not in the document"
+   ],
+   "seconds": 131.9
+  },
+  {
+   "case": "02 german clean",
+   "accepted": true,
+   "should_be_accepted": true,
+   "fields": 26,
+   "wrong": {},
+   "problems": [],
+   "seconds": 66.9
+  },
+  {
+   "case": "03 german clean",
+   "accepted": true,
+   "should_be_accepted": true,
+   "fields": 26,
+   "wrong": {},
+   "problems": [],
+   "seconds": 63.6
+  },
+  {
+   "case": "04 british clean",
+   "accepted": true,
+   "should_be_accepted": true,
+   "fields": 18,
+   "wrong": {},
+   "problems": [],
+   "seconds": 128.5
+  },
+  {
+   "case": "05 british clean",
+   "accepted": true,
+   "should_be_accepted": true,
+   "fields": 22,
+   "wrong": {},
+   "problems": [],
+   "seconds": 111.9
+  },
+  {
+   "case": "06 british clean",
+   "accepted": true,
+   "should_be_accepted": true,
+   "fields": 18,
+   "wrong": {},
+   "problems": [],
+   "seconds": 104.5
+  },
+  {
+   "case": "07 american clean",
+   "accepted": false,
+   "should_be_accepted": true,
+   "fields": 22,
+   "wrong": {
+    "items.0.quantity": "1 instead of 7",
+    "items.0.unit_price": "7 instead of 179.38"
+   },
+   "problems": [
+    "items.0.amount: 1 x 7 is 7.00"
+   ],
+   "seconds": 93.9
+  },
+  {
+   "case": "08 american clean",
+   "accepted": true,
+   "should_be_accepted": true,
+   "fields": 22,
+   "wrong": {},
+   "problems": [],
+   "seconds": 46.2
+  },
+  {
+   "case": "09 american clean",
+   "accepted": true,
+   "should_be_accepted": true,
+   "fields": 26,
+   "wrong": {},
+   "problems": [],
+   "seconds": 55.9
+  },
+  {
+   "case": "10 british scan",
+   "accepted": true,
+   "should_be_accepted": true,
+   "fields": 26,
+   "wrong": {
+    "items.0.description": "Cable USB-C 2m instead of Cable USB-C 2 m"
+   },
+   "problems": [],
+   "seconds": 145.7
+  },
+  {
+   "case": "11 american scan",
+   "accepted": false,
+   "should_be_accepted": true,
+   "fields": 26,
+   "wrong": {
+    "items.0.quantity": "1 instead of 2",
+    "items.1.description": "Cable USB-C 2m instead of Cable USB-C 2 m"
+   },
+   "problems": [
+    "items.0.amount: 1 x 51.78 is 51.78"
+   ],
+   "seconds": 120.2
+  },
+  {
+   "case": "12 german scan",
+   "accepted": true,
+   "should_be_accepted": true,
+   "fields": 18,
+   "wrong": {},
+   "problems": [],
+   "seconds": 41.4
+  },
+  {
+   "case": "13 american wrong total",
+   "accepted": false,
+   "should_be_accepted": false,
+   "fields": 18,
+   "wrong": {},
+   "problems": [
+    "total: subtotal and tax add up to 4430.25"
+   ],
+   "seconds": 77.8
+  },
+  {
+   "case": "14 german wrong total",
+   "accepted": false,
+   "should_be_accepted": false,
+   "fields": 18,
+   "wrong": {},
+   "problems": [
+    "total: subtotal and tax add up to 5220.22"
+   ],
+   "seconds": 85.1
+  }
+ ]
+}

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>docstruct</title>
+<style>
+:root{--bg:#f7f8f7;--card:#fff;--ink:#1c2420;--soft:#66716b;--line:#dde2df;--go:#116149;--warn:#9a5300;--warnbg:#fff3df;--mark:#ffe3a8}
+@media(prefers-color-scheme:dark){:root{--bg:#131715;--card:#1b211e;--ink:#e6ebe8;--soft:#97a29c;--line:#303833;--go:#5cc9a0;--warn:#f0b45c;--warnbg:#33280f;--mark:#5e4711}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:18px;margin:0 auto 0 0}h2{font-size:16px;margin:0 0 10px}
+button,.pick{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:7px;padding:7px 14px;cursor:pointer}
+button.go{background:var(--go);border-color:var(--go);color:var(--card)}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+main{display:grid;grid-template-columns:290px 1fr;min-height:calc(100vh - 66px)}
+#list{border-right:1px solid var(--line);padding:10px}
+#list button{display:block;width:100%;text-align:left;margin-bottom:6px;font-weight:400}
+#list button[aria-current=true]{border-color:var(--go)}
+#list b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+small{color:var(--soft)}.review small{color:var(--warn)}
+#detail{padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:24px;align-content:start}
+#detail>div{min-width:0}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 0;margin:0;overflow-x:auto;font:13px/1.65 ui-monospace,monospace}
+pre span{display:block;padding:0 14px;white-space:pre}pre span.on{background:var(--mark)}
+label{display:grid;grid-template-columns:105px 1fr;gap:8px;align-items:center;margin-bottom:6px}
+input{font:inherit;width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font-variant-numeric:tabular-nums}
+.bad input,input.bad{border-color:var(--warn);background:var(--warnbg)}
+.why{grid-column:2;color:var(--warn);font-size:13px}
+table{width:100%;border-collapse:collapse;margin:8px 0}th{text-align:left;font-size:13px;color:var(--soft)}
+td,th{padding:2px 4px 2px 0}td:first-child{width:36%}
+.row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.row input{flex:1;min-width:180px}
+p{margin:0 0 10px}#message{color:var(--warn)}
+@media(max-width:900px){main,#detail{grid-template-columns:1fr}#list{border-right:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>docstruct</h1>
+  <span id="message" role="status"></span>
+  <label class="pick" style="display:block;margin:0">Add invoices<input id="file" type="file" multiple accept=".pdf,.png,.jpg,.jpeg" hidden></label>
+  <button id="export">Export CSV</button>
+</header>
+<main><nav id="list" aria-label="Documents"></nav><section id="detail"></section></main>
+<script>
+const $ = id => document.getElementById(id)
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+const NAMES = { supplier: 'Supplier', number: 'Number', date: 'Date', due_date: 'Due', currency: 'Currency', subtotal: 'Subtotal', tax_rate: 'Tax %', tax: 'Tax', total: 'Total', iban: 'IBAN' }
+const COLUMNS = { description: 'Item', quantity: 'Quantity', unit_price: 'Price', amount: 'Amount' }
+let token = sessionStorage.token || '', open = null
+
+async function call(path, options = {}) {
+  const reply = await fetch(path, { ...options, headers: { ...options.headers, Authorization: 'Bearer ' + token } })
+  if (reply.status === 401) { signIn(); throw new Error('Please enter the token') }
+  return reply
+}
+function signIn() {
+  const field = el('input', { type: 'password', ariaLabel: 'Token', placeholder: 'Token' })
+  const form = el('form', { className: 'row' }, field, el('button', { className: 'go', textContent: 'Open' }))
+  form.onsubmit = event => { event.preventDefault(); token = sessionStorage.token = field.value; $('detail').replaceChildren(); refresh() }
+  $('detail').replaceChildren(form); field.focus()
+}
+async function refresh() {
+  const rows = await (await call('/documents')).json()
+  $('list').replaceChildren(...rows.map(row => {
+    const state = { reading: 'reading…', review: `${row.problems} to check`, accepted: `${row.total} ${row.currency}`, rejected: 'rejected', failed: row.note }[row.state]
+    const button = el('button', { className: row.state }, el('b', { textContent: row.supplier || row.name }), el('small', { textContent: `${row.number ? row.number + ' · ' : ''}${state}` }))
+    button.ariaCurrent = row.id === open
+    button.onclick = () => show(row.id)
+    return button
+  }))
+  if (!rows.length) $('list').append(el('p', { textContent: 'Add an invoice as PDF or picture.' }))
+  if (open === null && rows.length && rows[0].state !== 'reading') show(rows[0].id)
+  if (rows.some(row => row.state === 'reading')) setTimeout(refresh, 2000)
+}
+async function show(id) {
+  open = id
+  const doc = await (await call('/documents/' + id)).json()
+  const text = el('pre', { tabIndex: 0 }, ...doc.lines.map(line => el('span', { textContent: line.text })))
+  const problems = field => doc.problems.filter(p => p.field === field)
+  const input = (field, value) => {
+    const box = el('input', { value: value ?? '', name: field, disabled: doc.state !== 'review' })
+    if (problems(field).length) { box.className = 'bad'; box.title = problems(field).map(p => p.text).join('\n') }
+    box.onfocus = () => { [...text.children].forEach((line, n) => line.classList.toggle('on', n === doc.places[field])); text.querySelector('.on')?.scrollIntoView({ block: 'nearest' }) }
+    return box
+  }
+  const form = el('form')
+  const why = field => problems(field).map(p => el('span', { className: 'why', textContent: p.text }))
+  for (const field in NAMES) {
+    if (field === 'subtotal') form.append(items(doc, input, problems))
+    form.append(el('label', {}, NAMES[field], input(field, doc.invoice[field]), ...why(field)))
+  }
+  if (doc.note) form.append(el('p', { textContent: 'Note: ' + doc.note }))
+  if (doc.state === 'review') {
+    const note = el('input', { placeholder: 'Note, needed if something stays wrong', ariaLabel: 'Note' })
+    const reject = el('button', { type: 'button', textContent: 'Reject' })
+    reject.onclick = () => send(id, 'reject', { actor: 'reviewer', note: note.value })
+    form.append(el('div', { className: 'row' }, note, reject, el('button', { className: 'go', textContent: 'Accept' })))
+    form.onsubmit = event => { event.preventDefault(); send(id, 'accept', { actor: 'reviewer', note: note.value, invoice: collect(form, doc) }) }
+  }
+  const history = doc.changes.map(c => el('p', {}, el('small', { textContent: `${c.at.slice(0, 16).replace('T', ' ')} ${c.actor}: ${c.field} ${c.old || 'empty'} → ${c.new || 'empty'}` })))
+  $('detail').replaceChildren(
+    el('div', {}, el('h2', { textContent: doc.name }), text),
+    el('div', {}, el('h2', { textContent: { review: 'Please check', accepted: 'Accepted', rejected: 'Rejected', failed: 'Failed', reading: 'Reading…' }[doc.state] }), form, ...history))
+  const first = form.querySelector('input.bad'); if (first && !first.disabled) first.focus()
+  for (const button of $('list').children) button.ariaCurrent = false
+}
+function items(doc, input, problems) {
+  const table = el('table', {}, el('tr', {}, ...Object.values(COLUMNS).map(name => el('th', { textContent: name }))))
+  doc.invoice.items?.forEach((item, n) => {
+    table.append(el('tr', {}, ...Object.keys(COLUMNS).map(c => { const box = input(`items.${n}.${c}`, item[c]); box.ariaLabel = `${COLUMNS[c]} ${n + 1}`; return el('td', {}, box) })))
+    for (const c in COLUMNS) for (const p of problems(`items.${n}.${c}`)) table.append(el('tr', {}, el('td', { colSpan: 4, className: 'why', textContent: `${COLUMNS[c]}: ${p.text}` })))
+  })
+  for (const p of problems('items')) table.append(el('tr', {}, el('td', { colSpan: 4, className: 'why', textContent: p.text })))
+  return table
+}
+function collect(form, doc) {
+  const value = name => form.elements[name].value.trim()
+  const invoice = { items: doc.invoice.items.map((_, n) => Object.fromEntries(Object.keys(COLUMNS).map(c => [c, value(`items.${n}.${c}`) || (c === 'description' ? '' : null)]))) }
+  for (const field in NAMES) invoice[field] = value(field) || (['supplier', 'number', 'currency', 'iban'].includes(field) ? '' : null)
+  return invoice
+}
+async function send(id, action, body) {
+  const reply = await call(`/documents/${id}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const answer = await reply.json()
+  if (reply.ok) { $('message').textContent = ''; open = null; refresh() }
+  else $('message').textContent = answer.problems ? answer.problems.map(p => `${p.field} ${p.text}`).join('; ') + '. Correct it or write a note.' : typeof answer.detail === 'string' ? answer.detail : 'Please check the values.'
+}
+$('file').onchange = async event => {
+  for (const file of event.target.files) {
+    const form = new FormData(); form.append('file', file)
+    const reply = await call('/documents', { method: 'POST', body: form })
+    if (!reply.ok) $('message').textContent = (await reply.json()).detail
+  }
+  event.target.value = ''; refresh()
+}
+$('export').onclick = async () => {
+  const link = el('a', { href: URL.createObjectURL(await (await call('/export.csv')).blob()), download: 'invoices.csv' })
+  link.click(); URL.revokeObjectURL(link.href)
+}
+token ? refresh() : signIn()
+</script>
+</body>
+</html>
